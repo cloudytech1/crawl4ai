@@ -20,6 +20,12 @@ try:
 except ImportError:
     UndetectedPage = Any
 
+try:
+    import cloakbrowser as _cloakbrowser_check
+    _CLOAKBROWSER_AVAILABLE = True
+except ImportError:
+    _CLOAKBROWSER_AVAILABLE = False
+
 
 class BrowserAdapter(ABC):
     """Abstract adapter for browser-specific operations"""
@@ -418,4 +424,25 @@ class UndetectedAdapter(BrowserAdapter):
         """Return undetected browser imports"""
         from patchright.async_api import Page, Error
         from patchright.async_api import TimeoutError as PlaywrightTimeoutError
+        return Page, Error, PlaywrightTimeoutError
+
+
+class CloakAdapter(PlaywrightAdapter):
+    """Adapter for CloakBrowser — stealth Chromium with source-level fingerprint patches.
+
+    CloakBrowser returns standard Playwright Browser/BrowserContext/Page objects,
+    so all evaluate() and console-capture logic is identical to PlaywrightAdapter.
+    The distinction is used by BrowserManager to launch via cloakbrowser.launch_async()
+    instead of playwright.chromium.launch().
+    """
+
+    def __init__(self):
+        if not _CLOAKBROWSER_AVAILABLE:
+            raise ImportError(
+                "cloakbrowser is not installed. Install it with: pip install cloakbrowser"
+            )
+
+    def get_imports(self) -> tuple:
+        from playwright.async_api import Page, Error
+        from playwright.async_api import TimeoutError as PlaywrightTimeoutError
         return Page, Error, PlaywrightTimeoutError

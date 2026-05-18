@@ -432,6 +432,9 @@ class BrowserConfig:
                            Default: [].
         enable_stealth (bool): If True, applies playwright-stealth to bypass basic bot detection.
                               Cannot be used with use_undetected browser mode. Default: False.
+        use_cloak (bool): If True, launches via CloakBrowser (source-level stealth Chromium that
+                          passes 30/30 bot-detection tests). Requires ``pip install cloakbrowser``.
+                          Incompatible with use_managed_browser / CDP modes. Default: False.
     """
 
     def __init__(
@@ -477,6 +480,7 @@ class BrowserConfig:
         debugging_port: int = 9222,
         host: str = "localhost",
         enable_stealth: bool = False,
+        use_cloak: bool = False,
         init_scripts: List[str] = None,
     ):
         
@@ -537,6 +541,7 @@ class BrowserConfig:
         self.debugging_port = debugging_port
         self.host = host
         self.enable_stealth = enable_stealth
+        self.use_cloak = use_cloak
         self.init_scripts = init_scripts if init_scripts is not None else []
 
         fa_user_agenr_generator = ValidUAGenerator()
@@ -575,6 +580,12 @@ class BrowserConfig:
             raise ValueError(
                 "enable_stealth cannot be used with browser_mode='builtin'. "
                 "Stealth mode requires a dedicated browser instance."
+            )
+
+        if self.use_cloak and self.use_managed_browser:
+            raise ValueError(
+                "use_cloak cannot be used with use_managed_browser or CDP-based browser modes. "
+                "CloakBrowser requires a dedicated browser instance."
             )
 
     @staticmethod
@@ -617,6 +628,7 @@ class BrowserConfig:
             debugging_port=kwargs.get("debugging_port", 9222),
             host=kwargs.get("host", "localhost"),
             enable_stealth=kwargs.get("enable_stealth", False),
+            use_cloak=kwargs.get("use_cloak", False),
             init_scripts=kwargs.get("init_scripts", []),
         )
 
@@ -657,6 +669,7 @@ class BrowserConfig:
             "debugging_port": self.debugging_port,
             "host": self.host,
             "enable_stealth": self.enable_stealth,
+            "use_cloak": self.use_cloak,
             "init_scripts": self.init_scripts,
         }
 

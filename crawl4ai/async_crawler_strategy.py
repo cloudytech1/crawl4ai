@@ -21,7 +21,7 @@ from .async_logger import AsyncLogger
 from .ssl_certificate import SSLCertificate
 from .user_agent_generator import ValidUAGenerator
 from .browser_manager import BrowserManager
-from .browser_adapter import BrowserAdapter, PlaywrightAdapter, UndetectedAdapter
+from .browser_adapter import BrowserAdapter, PlaywrightAdapter, UndetectedAdapter, CloakAdapter
 
 import aiofiles
 import aiohttp
@@ -89,8 +89,13 @@ class AsyncPlaywrightCrawlerStrategy(AsyncCrawlerStrategy):
         self.browser_config = browser_config or BrowserConfig.from_kwargs(kwargs)
         self.logger = logger
         
-        # Initialize browser adapter
-        self.adapter = browser_adapter or PlaywrightAdapter()
+        # Initialize browser adapter — auto-select from BrowserConfig if not explicitly provided
+        if browser_adapter is not None:
+            self.adapter = browser_adapter
+        elif self.browser_config.use_cloak:
+            self.adapter = CloakAdapter()
+        else:
+            self.adapter = PlaywrightAdapter()
 
         # Initialize session management
         self._downloaded_files = []
@@ -110,9 +115,10 @@ class AsyncPlaywrightCrawlerStrategy(AsyncCrawlerStrategy):
 
         # Initialize browser manager with config
         self.browser_manager = BrowserManager(
-            browser_config=self.browser_config, 
+            browser_config=self.browser_config,
             logger=self.logger,
-            use_undetected=isinstance(self.adapter, UndetectedAdapter)
+            use_undetected=isinstance(self.adapter, UndetectedAdapter),
+            use_cloak=isinstance(self.adapter, CloakAdapter),
         )
 
     async def __aenter__(self):

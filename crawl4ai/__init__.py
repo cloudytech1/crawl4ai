@@ -100,7 +100,8 @@ from .script import (
 from .browser_adapter import (
     BrowserAdapter,
     PlaywrightAdapter,
-    UndetectedAdapter
+    UndetectedAdapter,
+    CloakAdapter,
 )
 
 from .utils import (
@@ -196,8 +197,9 @@ __all__ = [
     "ErrorDetail",
     # Browser Adapters
     "BrowserAdapter",
-    "PlaywrightAdapter", 
+    "PlaywrightAdapter",
     "UndetectedAdapter",
+    "CloakAdapter",
     "LinkPreviewConfig"
 ]
 

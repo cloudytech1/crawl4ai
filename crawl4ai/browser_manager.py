@@ -585,7 +585,7 @@ class BrowserManager:
         cls._playwright_instance = await async_playwright().start()
         return cls._playwright_instance    
 
-    def __init__(self, browser_config: BrowserConfig, logger=None, use_undetected: bool = False):
+    def __init__(self, browser_config: BrowserConfig, logger=None, use_undetected: bool = False, use_cloak: bool = False):
         """
         Initialize the BrowserManager with a browser configuration.
 
@@ -593,10 +593,12 @@ class BrowserManager:
             browser_config (BrowserConfig): Configuration object containing all browser settings
             logger: Logger instance for recording events and errors
             use_undetected (bool): Whether to use undetected browser (Patchright)
+            use_cloak (bool): Whether to use CloakBrowser for source-level stealth
         """
         self.config: BrowserConfig = browser_config
         self.logger = logger
         self.use_undetected = use_undetected
+        self.use_cloak = use_cloak
 
         # Browser state
         self.browser = None
@@ -649,7 +651,11 @@ class BrowserManager:
         """
         if self.playwright is not None:
             await self.close()
-            
+
+        if self.use_cloak:
+            await self._start_cloak()
+            return
+
         if self.use_undetected:
             from patchright.async_api import async_playwright
         else:
@@ -759,6 +765,66 @@ class BrowserManager:
             await asyncio.sleep(delay)
         self.logger.debug(f"CDP verification failed after 5 attempts", tag="BROWSER")
         return False
+
+    async def _start_cloak(self):
+        """Launch browser via CloakBrowser and set up the default context."""
+        import cloakbrowser
+        cloak_args = self._build_cloak_args()
+        if self.logger:
+            self.logger.debug("Launching CloakBrowser with source-level stealth", tag="BROWSER")
+        self.browser = await cloakbrowser.launch_async(**cloak_args)
+        self.default_context = self.browser
+
+    def _build_cloak_args(self) -> dict:
+        """Build launch arguments for cloakbrowser.launch_async()."""
+        args = [
+            "--disable-gpu",
+            "--disable-gpu-compositing",
+            "--disable-software-rasterizer",
+            "--no-sandbox",
+            "--disable-dev-shm-usage",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-infobars",
+            "--ignore-certificate-errors",
+            "--ignore-certificate-errors-spki-list",
+            "--disable-renderer-backgrounding",
+            "--disable-ipc-flooding-protection",
+            "--force-color-profile=srgb",
+            "--mute-audio",
+            "--disable-background-timer-throttling",
+            f"--window-size={self.config.viewport_width},{self.config.viewport_height}",
+        ]
+
+        if self.config.light_mode:
+            args.extend(BROWSER_DISABLE_OPTIONS)
+
+        if self.config.text_mode:
+            args.extend([
+                "--blink-settings=imagesEnabled=false",
+                "--disable-remote-fonts",
+                "--disable-images",
+                "--disable-javascript",
+            ])
+
+        if self.config.extra_args:
+            args.extend(self.config.extra_args)
+
+        args = list(dict.fromkeys(args))
+
+        cloak_args = {
+            "headless": self.config.headless,
+            "args": args,
+        }
+
+        if self.config.proxy_config:
+            cloak_args["proxy"] = {
+                "server": self.config.proxy_config.server,
+                "username": self.config.proxy_config.username,
+                "password": self.config.proxy_config.password,
+            }
+
+        return cloak_args
 
     def _build_browser_args(self) -> dict:
         """Build browser launch arguments from config."""
